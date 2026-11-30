@@ -104,6 +104,8 @@ async function loadPlaceParams() {
             App.placeLat = data.lat;
             document.getElementById('place_lon').value = data.lon;
             document.getElementById('place_lat').value = data.lat;
+            const hdEl = document.getElementById('place_heading');
+            if (hdEl && data.heading !== undefined) hdEl.value = data.heading;
         }
     } catch (e) {
         console.warn('Error loading place params:', e);
@@ -113,15 +115,26 @@ async function loadPlaceParams() {
 async function savePlaceParams() {
     const lon = parseFloat(document.getElementById('place_lon').value);
     const lat = parseFloat(document.getElementById('place_lat').value);
-    if (isNaN(lon) || isNaN(lat)) {
-        alert('Введите корректные значения широты и долготы');
+    const heading = parseFloat(document.getElementById('place_heading').value);
+
+    if (isNaN(lon) || lon < -180 || lon > 180) {
+        alert('Долгота должна быть числом в диапазоне −180…+180');
         return;
     }
+    if (isNaN(lat) || lat < -90 || lat > 90) {
+        alert('Широта должна быть числом в диапазоне −90…+90');
+        return;
+    }
+    if (isNaN(heading)) {
+        alert('Введите числовое значение ориентации (курса)');
+        return;
+    }
+
     try {
         const resp = await fetch('/api/place_params', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ lon, lat })
+            body: JSON.stringify({ lon, lat, heading })
         });
         if (resp.ok) {
             // Обновляем сохранённые координаты
@@ -129,9 +142,9 @@ async function savePlaceParams() {
             App.placeLat = lat;
             const antSuccess = await saveAntennaParams();
             if (antSuccess) {
-                alert('Координаты и параметры поиска обновлены');
+                alert('Координаты, ориентация и параметры поиска обновлены');
             } else {
-                alert('Координаты установлены, но параметры поиска не обновлены');
+                alert('Координаты и ориентация установлены, но параметры поиска не обновлены');
             }
         } else {
             alert('Ошибка при установке координат');

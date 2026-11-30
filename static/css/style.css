@@ -679,3 +679,60 @@ canvas {
         height: 38px;
     }
 }
+/* ===== СТАРТОВОЕ ОКНО ===== */
+.startup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.startup-card {
+    background: #ffffff;
+    padding: 30px;
+    border-radius: 12px;
+    max-width: 420px;
+    width: 90%;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.startup-card h2 {
+    margin-bottom: 8px;
+    font-weight: 500;
+    font-size: 20px;
+    color: #1a1a1a;
+}
+
+.startup-card p {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 20px;
+}
+
+.startup-error {
+    color: #c62828;
+    font-size: 13px;
+    margin-top: 12px;
+    display: none;
+    background: #ffebee;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #ffcdd2;
+}
+
+.startup-hint {
+    font-size: 11px;
+    color: #999;
+    margin-top: 4px;
+}
+
+.startup-btn {
+    width: 100%;
+    margin-top: 20px;
+    padding: 10px 16px;
+    font-size: 14px;
+}

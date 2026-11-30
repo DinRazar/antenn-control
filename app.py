@@ -39,6 +39,28 @@ STATUS_MAP = {
 
 # Файл для хранения спутников
 SATELLITES_FILE = 'satellites.json'
+# Файл для хранения координат места (lon, lat, heading)
+PLACE_FILE = 'place.json'
+
+def load_saved_place():
+    """Вернуть [lon, lat, heading] из файла или None"""
+    try:
+        if os.path.exists(PLACE_FILE):
+            with open(PLACE_FILE, 'r', encoding='utf-8') as f:
+                d = json.load(f)
+                return [float(d['lon']), float(d['lat']), float(d.get('heading', 180.0))]
+    except Exception as e:
+        print(f"Error loading place: {e}")
+    return None
+
+def save_place_to_file(lon, lat, heading):
+    try:
+        with open(PLACE_FILE, 'w', encoding='utf-8') as f:
+            json.dump({'lon': lon, 'lat': lat, 'heading': heading}, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception as e:
+        print(f"Error saving place: {e}")
+        return False
 
 # Классы для работы с антенной
 def ensure_text(value):
@@ -72,7 +94,7 @@ class AntennaSession:
         self.buffer = ''
         self.antenna_params = None  # храним последние параметры [search_az, cal_el, cal_pol, cal_az, search_el, search_step]
         self.lock_threshold = None   # порог захвата
-        self.place_params = None     # [lon, lat]
+        self.place_params = load_saved_place()     # [lon, lat, heading]
         self.read_thread = threading.Thread(target=self._read_loop, daemon=True)
         self.read_thread.start()
         self.poll_thread = threading.Thread(target=self._poll_loop, daemon=True)
@@ -83,6 +105,12 @@ class AntennaSession:
         self.request_antenna_params()
         self.request_lock_threshold()
         self.request_place_params()
+        
+        # Если есть сохранённые координаты — сразу отправляем в антенну
+        if self.place_params:
+            lon, lat, heading = self.place_params
+            self.send_payload(f'cmd,place,{lon:.2f},{lat:.2f},{heading:.2f},')
+            print(f"Sent saved place: lon={lon}, lat={lat}, heading={heading}")
 
     def send_payload(self, payload):
         self.transport.write_frame(build_frame(payload))
@@ -142,11 +170,18 @@ class AntennaSession:
             elif line.startswith('$cmd,place,'):
                 try:
                     items = line.split(',')
-                    if len(items) >= 5:
+                    if len(items) >= 4:
                         lon = float(items[2])
                         lat = float(items[3])
-                        self.place_params = [lon, lat]
-                    print(f"Place params updated: lon={lon}, lat={lat}")
+                        heading = 180.0
+                        if len(items) >= 5:
+                            # может быть "...*xx" на конце — обрезаем
+                            hv = items[4].split('*')[0].strip()
+                            if hv:
+                                heading = float(hv)
+                        self.place_params = [lon, lat, heading]
+                        save_place_to_file(lon, lat, heading)
+                        print(f"Place params updated: lon={lon}, lat={lat}, heading={heading}")
                 except Exception as e:
                     print(f"Error parsing place params: {e}")
             elif line.startswith('$cmd,set lock ok') or line.startswith('$cmd,set lock ack'):
@@ -378,9 +413,17 @@ def set_lock_threshold():
 @app.route('/api/place_params', methods=['GET'])
 def get_place_params():
     if session.place_params is not None:
-        return jsonify({'lon': session.place_params[0], 'lat': session.place_params[1]})
-    else:
-        return jsonify({'error': 'No data'}), 404
+        p = session.place_params
+        return jsonify({
+            'lon': p[0],
+            'lat': p[1],
+            'heading': p[2] if len(p) > 2 else 180.0
+        })
+    # fallback — из файла (если антенна ещё не ответила)
+    saved = load_saved_place()
+    if saved:
+        return jsonify({'lon': saved[0], 'lat': saved[1], 'heading': saved[2]})
+    return jsonify({'error': 'No data'}), 404
 
 @app.route('/api/place_params', methods=['POST'])
 def set_place_params():
@@ -388,10 +431,18 @@ def set_place_params():
     try:
         lon = float(data['lon'])
         lat = float(data['lat'])
+        heading = float(data.get('heading', 180.0))
     except (KeyError, TypeError, ValueError):
         return jsonify({'error': 'Invalid data'}), 400
-    payload = f'cmd,place,{lon:.2f},{lat:.2f},180.00,'
+
+    # Нормализуем курс в 0..360
+    heading = ((heading % 360) + 360) % 360
+
+    payload = f'cmd,place,{lon:.2f},{lat:.2f},{heading:.2f},'
     session.send_payload(payload)
+    # Сразу запоминаем локально, не дожидаясь эха от антенны
+    session.place_params = [lon, lat, heading]
+    save_place_to_file(lon, lat, heading)
     return jsonify({'status': 'sent'})
 
 # Запуск
@@ -412,6 +463,7 @@ def main():
     session = AntennaSession(transport, on_show_callback)
     print(f"Connected to antenna at {host}:{port}")
     print(f"Satellites stored in: {SATELLITES_FILE}")
+    print(f"Place stored in: {PLACE_FILE}")
     print("Web interface: http://localhost:5000")
     app.run(host='0.0.0.0', port=5000, debug=False)
 
