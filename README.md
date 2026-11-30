@@ -16,7 +16,7 @@
 ## Технологии
 
 - **Backend**: Python 3, Flask, Socket (TCP).
-- **Frontend**: Vanilla JS, HTML5 Canvas, CSS3.
+- **Frontend**: JS, HTML5, CSS3.
 - **Хранение данных**: Локальные JSON-файлы (`satellites.json`, `place.json`).
 
 ## Установка и запуск
@@ -67,4 +67,3 @@ $cmd,<команда>,<параметры>,*hh\r\n
 ## Лицензия
 
 Разработано для внутренних задач.
-```
